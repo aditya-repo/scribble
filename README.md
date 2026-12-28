@@ -16,26 +16,22 @@ Rooms live in memory, so a restart or deploy ends games in progress. Run one cop
 
 **1. DNS.** In Cloudflare, add an `A` record: name `scribble`, content = the VPS's IP, proxy status **DNS only**.
 
-**2. A key used only for deploys.** On your computer, with no passphrase:
-
-    ssh-keygen -t ed25519 -f scribble_deploy -C scribble-deploy
-
-**3. Server, once.** Copy `deploy/setup.sh` to the VPS (Ubuntu or Debian) and run it with the *public* key:
-
-    sudo bash setup.sh scribble.vedafoundry.com "ssh-ed25519 AAAA... scribble-deploy" you@example.com
-
-**4. GitHub secrets.** Settings → Secrets and variables → Actions:
+**2. GitHub secrets.** Settings → Secrets and variables → Actions:
 
 | Secret | Value |
 |---|---|
 | `SERVER_HOST` | The VPS's IP |
-| `SERVER_USER` | `scribble` (created by the setup script) |
-| `SERVER_SSH_KEY` | All of the private file `scribble_deploy` |
+| `SERVER_USER` | The SSH login GitHub uses |
+| `SERVER_SSH_KEY` | The private key for that login |
 | `SERVER_PORT` | Only if SSH is not on port 22 |
+
+**3. Server, once.** Copy `deploy/setup.sh` to the VPS (Ubuntu or Debian) and run it, naming the same login:
+
+    sudo bash setup.sh scribble.vedafoundry.com <SERVER_USER>
 
 The server's public fingerprint is pinned in `deploy/known_hosts`. Replace it if you move to a new server.
 
-**5. Deploy.** This folder is the root of the repository. Push to `main`, or run the action by hand. Then delete the private key file from your computer, or keep it somewhere safe.
+**4. Deploy.** This folder is the root of the repository. Push to `main`, or run the action by hand.
 
 The game listens on 127.0.0.1:5060 and Nginx passes the subdomain to it. Browsers refuse to open port 5060
 directly (it is reserved for phone calls), so always use the domain.

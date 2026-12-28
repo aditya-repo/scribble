@@ -61,7 +61,7 @@ jobs:
 
       - name: Copy the game and restart it
         run: |
-          rsync -az --delete server public node_modules package.json server:/opt/scribble/app/
+          rsync -rlptz --delete server public node_modules package.json server:/opt/scribble/app/
           ssh server 'sudo systemctl restart scribble'
 
       - name: Check that it is running

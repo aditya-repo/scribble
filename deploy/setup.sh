@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # One-time server setup for Ubuntu or Debian. Safe to run again.
 #
-#   sudo bash setup.sh <domain> "<deploy public key>" [email for certificate notices]
+#   sudo bash setup.sh <domain> [deploy user] [email for certificate notices]
+#
+# The deploy user is the login GitHub uses (SERVER_USER). Default: whoever runs this script.
 #
 # It adds one Nginx site and one service. It does not change other sites.
 set -euo pipefail
 
 DOMAIN="${1:-}"
-PUBKEY="${2:-}"
+DEPLOY="${2:-${SUDO_USER:-root}}"
 EMAIL="${3:-}"
 NAME=scribble
 PORT=5060
@@ -16,7 +18,7 @@ HOME_DIR=/opt/$NAME
 die() { echo "Stopped: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run this with sudo."
 [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]+$ ]] || die "the first argument must be the domain."
-[[ "$PUBKEY" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+)\ [A-Za-z0-9+/=]+ ]] || die "the second argument must be the PUBLIC key, in quotes."
+id "$DEPLOY" >/dev/null 2>&1 || die "there is no user called $DEPLOY on this server."
 command -v apt-get >/dev/null || die "this script needs Ubuntu or Debian."
 
 # Look before changing anything: another web server or app may be in the way.
@@ -42,14 +44,10 @@ elif [ "$major" -lt 20 ]; then
   die "Node $major is installed and the game needs 20 or newer. Upgrade it first, checking that your other apps still work."
 fi
 
-# The game's own user: GitHub copies files as this user and the game runs as it. It has no admin rights.
-id $NAME >/dev/null 2>&1 || useradd --system --create-home --home-dir $HOME_DIR --shell /bin/bash $NAME
-install -d -o $NAME -g $NAME -m 755 $HOME_DIR $HOME_DIR/app
-install -d -o $NAME -g $NAME -m 700 $HOME_DIR/.ssh
-touch $HOME_DIR/.ssh/authorized_keys
-grep -qF "$PUBKEY" $HOME_DIR/.ssh/authorized_keys || echo "restrict $PUBKEY" >> $HOME_DIR/.ssh/authorized_keys
-chown $NAME:$NAME $HOME_DIR/.ssh/authorized_keys
-chmod 600 $HOME_DIR/.ssh/authorized_keys
+# The game runs as its own user with no login and no admin rights. The deploy user owns the files.
+id $NAME >/dev/null 2>&1 || useradd --system --no-create-home --home-dir $HOME_DIR --shell /usr/sbin/nologin $NAME
+install -d -m 755 $HOME_DIR
+install -d -o "$DEPLOY" -m 755 $HOME_DIR/app
 
 cat > /etc/systemd/system/$NAME.service <<UNIT
 [Unit]
@@ -75,8 +73,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable $NAME
 
-# The only admin command the deploy user may run.
-echo "$NAME ALL=(root) NOPASSWD: $(command -v systemctl) restart $NAME" > /etc/sudoers.d/$NAME
+# Let the deploy user restart the game without a password.
+echo "$DEPLOY ALL=(root) NOPASSWD: $(command -v systemctl) restart $NAME" > /etc/sudoers.d/$NAME
 chmod 440 /etc/sudoers.d/$NAME
 visudo -cf /etc/sudoers.d/$NAME >/dev/null
 
@@ -107,8 +105,8 @@ server {
     }
 }
 NGINX
-  ln -sf "$SITE" /etc/nginx/sites-enabled/
 fi
+[ -n "$OTHER" ] || ln -sf "$SITE" /etc/nginx/sites-enabled/
 if ! nginx -t; then
   rm -f "/etc/nginx/sites-enabled/$DOMAIN"
   die "Nginx refused the new site, so it was switched off again."
@@ -127,4 +125,4 @@ fi
 
 echo
 echo "Server is ready. Next, run the deploy in GitHub."
-echo "SERVER_USER is: $NAME"
+echo "SERVER_USER must be: $DEPLOY"
