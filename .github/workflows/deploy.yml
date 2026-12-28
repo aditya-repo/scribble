@@ -1,0 +1,60 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm prune --omit=dev
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.SERVER_SSH_KEY }}
+          KNOWN: ${{ secrets.SERVER_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_PORT: ${{ secrets.SERVER_PORT || '22' }}
+        run: |
+          for v in KEY KNOWN HOST SSH_USER; do
+            [ -n "${!v}" ] || { echo "::error::A deploy secret is missing ($v). See README.md."; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy)
+          printf '%s\n' "$KNOWN" | tr -d '\r' > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host server
+            HostName $HOST
+            HostKeyAlias $HOST
+            User $SSH_USER
+            Port $SSH_PORT
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Copy the game and restart it
+        run: |
+          rsync -az --delete server public node_modules package.json server:/opt/scribble/app/
+          ssh server 'sudo systemctl restart scribble'
+
+      - name: Check that it is running
+        run: ssh server 'curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:5060/healthz'

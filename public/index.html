@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Squiggle Party</title>
+<meta name="description" content="Draw a word, guess your friends' drawings. A free multiplayer drawing game, no sign-up.">
+<meta property="og:title" content="Squiggle Party">
+<meta property="og:description" content="Come draw and guess with me.">
+<meta name="theme-color" content="#ffd42e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d38" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<main id="home" class="home">
+  <section class="start">
+    <h1>Squiggle Party</h1>
+    <p class="lede" id="lede">One of you draws. Everyone else races to guess it.</p>
+
+    <form id="join-form" class="panel join">
+      <div class="face">
+        <div id="my-avatar" class="my-avatar"></div>
+        <div class="face-controls" id="face-controls"></div>
+      </div>
+      <label for="name">Your name</label>
+      <input id="name" name="name" maxlength="16" autocomplete="nickname" placeholder="Type a name" spellcheck="false">
+      <p id="home-error" class="error" role="alert" hidden></p>
+      <button id="play" class="btn primary big" type="submit">Play now</button>
+      <button id="create" class="btn big" type="button">Create a private room</button>
+      <div class="code-row" id="code-row">
+        <label for="code">Have a room code?</label>
+        <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
+        <button id="join-code" class="btn" type="button">Join</button>
+      </div>
+      <button id="own" class="link" type="button" hidden>Start a different game instead</button>
+    </form>
+  </section>
+
+  <section class="hero" aria-hidden="true">
+    <svg viewBox="0 0 640 620" class="paper">
+      <path d="M70 92l470-44 42 468-470 42z" fill="#15182b" opacity=".16"/>
+      <path d="M52 70l470-44 42 468-470 42z" fill="#fff"/>
+      <path d="M52 70l470-44 3 30-470 44z" fill="#ecf0fa"/>
+      <path d="M196 250c-8-46-6-82 4-102 26 10 48 28 62 48 28-8 62-10 90-6 12-24 32-44 56-58 12 24 16 58 12 104 18 40 14 92-22 122-46 38-138 44-186 8-40-30-46-78-16-116z" fill="#ffa63d"/>
+      <g class="ink" fill="none" stroke="#15182b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+        <path pathLength="1" d="M196 250c-8-46-6-82 4-102 26 10 48 28 62 48 28-8 62-10 90-6 12-24 32-44 56-58 12 24 16 58 12 104 18 40 14 92-22 122-46 38-138 44-186 8-40-30-46-78-16-116z"/>
+        <path pathLength="1" d="M264 262v14M358 254v14"/>
+        <path pathLength="1" d="M304 298l22-2-10 14zM316 310c-2 16-22 20-32 8M316 310c4 16 24 16 32 4"/>
+        <path pathLength="1" d="M210 296l-66-6M212 318l-62 16M414 280l64-18M416 302l66 4"/>
+        <path pathLength="1" d="M244 390c-12 26-18 52-16 78M382 372c18 24 28 50 32 80M228 468c60 4 126-4 186-16M414 440c40 4 66-16 60-50"/>
+      </g>
+      <g transform="translate(472 388) rotate(-42)">
+        <path d="M-26 62h52v170q0 10-10 10h-32q-10 0-10-10z" fill="#ff4b3e"/>
+        <path d="M6 62h20v170q0 10-10 10H6z" fill="#cf2f25"/>
+        <path d="M-12 24h24l14 40h-52z" fill="#fff" stroke="#15182b" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M3 25h9l13 38H6z" fill="#ccd4e6"/>
+        <path d="M-10 24L-5 2q5-4 10 0l5 22z" fill="#15182b"/>
+      </g>
+    </svg>
+    <div id="bubbles"></div>
+  </section>
+</main>
+
+<main id="game" class="game" hidden>
+  <header class="top">
+    <div class="clock" id="clock"><span id="seconds">0</span></div>
+    <div class="round" id="round"></div>
+    <div class="word" id="word" aria-live="polite"></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="mute" type="button"></button>
+      <button class="icon-btn" id="leave" type="button" aria-label="Leave game" title="Leave game">
+        <svg viewBox="0 0 24 24"><path d="M14 4H6v16h8M10 12h11M17 8l4 4-4 4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <ul class="players" id="players" aria-label="Players"></ul>
+
+  <section class="stage">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div class="sheet" id="sheet">
+        <canvas id="canvas" aria-label="Drawing"></canvas>
+        <div id="cursor" class="cursor" hidden></div>
+        <div id="overlay" class="overlay" hidden></div>
+      </div>
+    </div>
+
+    <div class="under" id="under">
+      <div class="tools" id="tools" hidden>
+        <div class="swatches" id="swatches" role="group" aria-label="Colours"></div>
+        <div class="sizes" id="sizes" role="group" aria-label="Brush size"></div>
+        <div class="modes" id="modes" role="group" aria-label="Tools"></div>
+      </div>
+      <div class="react" id="react" hidden>
+        <span>What do you think of the drawing?</span>
+        <button class="btn" type="button" data-v="1"><svg viewBox="0 0 24 24"><path d="M7 11l4-8c2 0 3 1 3 3v3h5a2 2 0 0 1 2 2l-2 8H7zM7 11H3v8h4"/></svg>Love it</button>
+        <button class="btn" type="button" data-v="-1"><svg viewBox="0 0 24 24"><path d="M17 13l-4 8c-2 0-3-1-3-3v-3H5a2 2 0 0 1-2-2l2-8h12zM17 13h4V5h-4"/></svg>Hmm</button>
+      </div>
+    </div>
+
+    <form class="panel lobby" id="lobby" hidden>
+      <div>
+        <h2 id="lobby-title"></h2>
+        <p id="lobby-note"></p>
+        <div class="copy">
+          <input id="invite-link" readonly aria-label="Invite link">
+          <button class="btn primary" id="copy" type="button">Copy link</button>
+        </div>
+      </div>
+      <fieldset id="settings">
+        <div class="fields">
+          <label>Players <select name="maxPlayers"></select></label>
+          <label>Rounds <select name="rounds"></select></label>
+          <label>Drawing time <select name="drawTime"></select></label>
+          <label>Hints <select name="hints"></select></label>
+          <label class="wide">Words <select name="pack">
+            <option value="mix">A bit of everything</option><option value="animals">Animals</option>
+            <option value="food">Food and drink</option><option value="india">India</option>
+          </select></label>
+        </div>
+        <div id="custom-box">
+          <label for="custom">Your own words <span class="soft">separated by commas</span></label>
+          <textarea id="custom" name="custom" rows="2" maxlength="6000" placeholder="Priya's scooter, office chair, our dog"></textarea>
+          <label class="check"><input type="checkbox" name="customOnly"> Use only my words <span class="soft">(3 or more)</span></label>
+        </div>
+      </fieldset>
+      <button class="btn primary big" id="start" type="submit">Start game</button>
+    </form>
+  </section>
+
+  <section class="chat panel" aria-label="Guesses and chat">
+    <div class="log" id="log" role="log" aria-live="polite" tabindex="0"></div>
+    <form id="chat-form">
+      <input id="chat" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Message">
+      <span class="count" id="count" aria-hidden="true"></span>
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </section>
+</main>
+
+<div class="banner" id="banner" role="status" hidden>Connection lost. Reconnecting…</div>
+
+<dialog id="who" class="panel who">
+  <div id="who-face"></div>
+  <h2 id="who-name"></h2>
+  <button class="btn danger big" id="who-kick" type="button"></button>
+  <form method="dialog"><button class="btn big">Close</button></form>
+</dialog>
+</body>
+</html>
