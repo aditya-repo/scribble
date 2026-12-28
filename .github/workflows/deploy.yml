@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -29,27 +29,35 @@ jobs:
       - name: Set up SSH
         env:
           KEY: ${{ secrets.SERVER_SSH_KEY }}
-          KNOWN: ${{ secrets.SERVER_KNOWN_HOSTS }}
           HOST: ${{ secrets.SERVER_HOST }}
           SSH_USER: ${{ secrets.SERVER_USER }}
           SSH_PORT: ${{ secrets.SERVER_PORT || '22' }}
         run: |
-          for v in KEY KNOWN HOST SSH_USER; do
-            [ -n "${!v}" ] || { echo "::error::A deploy secret is missing ($v). See README.md."; exit 1; }
-          done
+          missing=
+          [ -n "$KEY" ] || missing="$missing SERVER_SSH_KEY"
+          [ -n "$HOST" ] || missing="$missing SERVER_HOST"
+          [ -n "$SSH_USER" ] || missing="$missing SERVER_USER"
+          [ -z "$missing" ] || { echo "::error::Missing repository secrets:$missing. See README.md."; exit 1; }
           install -d -m 700 ~/.ssh
           (umask 077; printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy)
-          printf '%s\n' "$KNOWN" | tr -d '\r' > ~/.ssh/known_hosts
+          tr -d '\r' < deploy/known_hosts > ~/.ssh/known_hosts
           cat > ~/.ssh/config <<EOF
           Host server
             HostName $HOST
-            HostKeyAlias $HOST
+            HostKeyAlias scribble-server
             User $SSH_USER
             Port $SSH_PORT
             IdentityFile ~/.ssh/deploy
             IdentitiesOnly yes
             StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 15
           EOF
+
+      - name: Check the server
+        run: |
+          ssh server true || { echo "::error::Could not log in to the server. Check SERVER_HOST, SERVER_USER, SERVER_PORT and SERVER_SSH_KEY."; exit 1; }
+          ssh server 'test -w /opt/scribble/app && systemctl cat scribble >/dev/null' || { echo "::error::Login works, but deploy/setup.sh has not been run on the server yet, or SERVER_USER cannot write to /opt/scribble/app."; exit 1; }
 
       - name: Copy the game and restart it
         run: |

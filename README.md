@@ -31,8 +31,9 @@ Rooms live in memory, so a restart or deploy ends games in progress. Run one cop
 | `SERVER_HOST` | The VPS's IP |
 | `SERVER_USER` | `scribble` (created by the setup script) |
 | `SERVER_SSH_KEY` | All of the private file `scribble_deploy` |
-| `SERVER_KNOWN_HOSTS` | The line the setup script prints, with `SERVER_HOST_HERE` replaced by `SERVER_HOST`'s value |
 | `SERVER_PORT` | Only if SSH is not on port 22 |
+
+The server's public fingerprint is pinned in `deploy/known_hosts`. Replace it if you move to a new server.
 
 **5. Deploy.** This folder is the root of the repository. Push to `main`, or run the action by hand. Then delete the private key file from your computer, or keep it somewhere safe.
 

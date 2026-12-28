@@ -127,5 +127,4 @@ fi
 
 echo
 echo "Server is ready. Next, run the deploy in GitHub."
-echo "Value for the SERVER_KNOWN_HOSTS secret:"
-awk '{print "SERVER_HOST_HERE", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
+echo "SERVER_USER is: $NAME"
